@@ -1,0 +1,123 @@
+diff --git a/core/genesis.go b/core/genesis.go
+index 25b54cdfb..34c6301f4 100644
+--- a/core/genesis.go
++++ b/core/genesis.go
+@@ -590,8 +590,8 @@ func (g *Genesis) Commit(db ethdb.Database, triedb *triedb.Database, tracer *tra
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	rawdb.WriteGenesisStateSpec(db, block.Hash(), blob)
+ 	batch := db.NewBatch()
+-	rawdb.WriteGenesisStateSpec(batch, block.Hash(), blob)
+ 	rawdb.WriteBlock(batch, block)
+ 	rawdb.WriteReceipts(batch, block.Hash(), block.NumberU64(), nil)
+ 	rawdb.WriteCanonicalHash(batch, block.Hash(), block.NumberU64())
+diff --git a/core/rawdb/accessors_metadata.go b/core/rawdb/accessors_metadata.go
+index 6996031be..38ba7de6b 100644
+--- a/core/rawdb/accessors_metadata.go
++++ b/core/rawdb/accessors_metadata.go
+@@ -17,7 +17,9 @@
+ package rawdb
+ 
+ import (
++	"bytes"
+ 	"encoding/json"
++	"fmt"
+ 	"time"
+ 
+ 	"github.com/ethereum/go-ethereum/common"
+@@ -27,6 +29,11 @@ import (
+ 	"github.com/ethereum/go-ethereum/rlp"
+ )
+ 
++const (
++	genesisStateSpecChunkSize   = 64 * 1024 * 1024
++	genesisStateSpecChunkMarker = "chunked-v1:"
++)
++
+ // ReadDatabaseVersion retrieves the version number of the database.
+ func ReadDatabaseVersion(db ethdb.KeyValueReader) *uint64 {
+ 	var version uint64
+@@ -85,11 +92,51 @@ func WriteChainConfig(db ethdb.KeyValueWriter, hash common.Hash, cfg *params.Cha
+ // given genesis (block-)hash.
+ func ReadGenesisStateSpec(db ethdb.KeyValueReader, blockhash common.Hash) []byte {
+ 	data, _ := db.Get(genesisStateSpecKey(blockhash))
+-	return data
++	if !bytes.HasPrefix(data, []byte(genesisStateSpecChunkMarker)) {
++		return data
++	}
++	var total, chunks int
++	if _, err := fmt.Sscanf(string(data), genesisStateSpecChunkMarker+"%d:%d", &total, &chunks); err != nil {
++		log.Crit("Failed to decode chunked genesis state manifest", "err", err)
++	}
++	blob := make([]byte, 0, total)
++	for i := 0; i < chunks; i++ {
++		chunk, err := db.Get(genesisStateSpecChunkKey(blockhash, uint64(i)))
++		if err != nil {
++			log.Crit("Failed to read chunked genesis state", "chunk", i, "err", err)
++		}
++		blob = append(blob, chunk...)
++	}
++	if len(blob) != total {
++		log.Crit("Invalid chunked genesis state size", "have", len(blob), "want", total)
++	}
++	return blob
++}
++
++func writeGenesisStateSpecChunked(db ethdb.KeyValueWriter, blockhash common.Hash, data []byte) {
++	chunks := (len(data) + genesisStateSpecChunkSize - 1) / genesisStateSpecChunkSize
++	for i := 0; i < chunks; i++ {
++		start := i * genesisStateSpecChunkSize
++		end := start + genesisStateSpecChunkSize
++		if end > len(data) {
++			end = len(data)
++		}
++		if err := db.Put(genesisStateSpecChunkKey(blockhash, uint64(i)), data[start:end]); err != nil {
++			log.Crit("Failed to store chunked genesis state", "chunk", i, "err", err)
++		}
++	}
++	manifest := []byte(fmt.Sprintf("%s%d:%d", genesisStateSpecChunkMarker, len(data), chunks))
++	if err := db.Put(genesisStateSpecKey(blockhash), manifest); err != nil {
++		log.Crit("Failed to store chunked genesis state manifest", "err", err)
++	}
+ }
+ 
+ // WriteGenesisStateSpec writes the genesis state specification into the disk.
+ func WriteGenesisStateSpec(db ethdb.KeyValueWriter, blockhash common.Hash, data []byte) {
++	if len(data) > genesisStateSpecChunkSize {
++		writeGenesisStateSpecChunked(db, blockhash, data)
++		return
++	}
+ 	if err := db.Put(genesisStateSpecKey(blockhash), data); err != nil {
+ 		log.Crit("Failed to store genesis state", "err", err)
+ 	}
+diff --git a/core/rawdb/schema.go b/core/rawdb/schema.go
+index 54c76143b..e4ac61e49 100644
+--- a/core/rawdb/schema.go
++++ b/core/rawdb/schema.go
+@@ -142,9 +142,10 @@ var (
+ 	// (d) State ID lookups, etc.
+ 	VerklePrefix = []byte("v")
+ 
+-	PreimagePrefix = []byte("secure-key-")       // PreimagePrefix + hash -> preimage
+-	configPrefix   = []byte("ethereum-config-")  // config prefix for the db
+-	genesisPrefix  = []byte("ethereum-genesis-") // genesis state prefix for the db
++	PreimagePrefix     = []byte("secure-key-")             // PreimagePrefix + hash -> preimage
++	configPrefix       = []byte("ethereum-config-")        // config prefix for the db
++	genesisPrefix      = []byte("ethereum-genesis-")       // genesis state prefix for the db
++	genesisChunkPrefix = []byte("ethereum-genesis-chunk-") // chunked genesis state prefix for the db
+ 
+ 	CliqueSnapshotPrefix = []byte("clique-")
+ 
+@@ -278,6 +279,11 @@ func genesisStateSpecKey(hash common.Hash) []byte {
+ 	return append(genesisPrefix, hash.Bytes()...)
+ }
+ 
++// genesisStateSpecChunkKey = genesisChunkPrefix + hash + chunk index
++func genesisStateSpecChunkKey(hash common.Hash, index uint64) []byte {
++	return append(append(genesisChunkPrefix, hash.Bytes()...), encodeBlockNumber(index)...)
++}
++
+ // stateIDKey = stateIDPrefix + root (32 bytes)
+ func stateIDKey(root common.Hash) []byte {
+ 	return append(stateIDPrefix, root.Bytes()...)

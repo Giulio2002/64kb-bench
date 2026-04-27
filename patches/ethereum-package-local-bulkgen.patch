@@ -1,0 +1,295 @@
+diff --git a/src/el/besu/besu_launcher.star b/src/el/besu/besu_launcher.star
+index e03e1b4..f66f496 100644
+--- a/src/el/besu/besu_launcher.star
++++ b/src/el/besu/besu_launcher.star
+@@ -139,7 +139,7 @@ def get_config(
+         constants.RPC_PORT_ID: RPC_PORT_NUM,
+         constants.WS_PORT_ID: WS_PORT_NUM,
+     }
+-    used_ports = shared_utils.get_port_specs(used_port_assignments)
++    used_ports = shared_utils.get_port_specs(used_port_assignments, wait="15m")
+ 
+     cmd = [
+         "besu",
+@@ -229,13 +229,23 @@ def get_config(
+         cmd.extend([param for param in participant.el_extra_params])
+ 
+     cmd_str = " ".join(cmd)
++    genesis_files_artifact_uuid = launcher.el_cl_genesis_data.files_artifact_uuid
++    genesis_mount_path = constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++    if launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid != "":
++        genesis_files_artifact_uuid = launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid
++        genesis_mount_path = "/network-configs-base"
++        cmd_str = "mkdir -p {0} && cp -R /network-configs-base/. {0}/ && /bulkgen/bulkgen --metadata-dir {0} && ".format(
++            constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++        ) + cmd_str
+ 
+     env_vars = participant.el_extra_env_vars | JAVA_OPTS
+ 
+     files = {
+-        constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS: launcher.el_cl_genesis_data.files_artifact_uuid,
++        genesis_mount_path: genesis_files_artifact_uuid,
+         constants.JWT_MOUNTPOINT_ON_CLIENTS: launcher.jwt_file,
+     }
++    if launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid != "":
++        files["/bulkgen"] = launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid
+ 
+     if persistent:
+         volume_size_key = (
+diff --git a/src/el/geth/geth_launcher.star b/src/el/geth/geth_launcher.star
+index 9d1ab49..7add1bf 100644
+--- a/src/el/geth/geth_launcher.star
++++ b/src/el/geth/geth_launcher.star
+@@ -155,7 +155,7 @@ def get_config(
+         constants.WS_PORT_ID: WS_PORT_NUM,
+         constants.METRICS_PORT_ID: METRICS_PORT_NUM,
+     }
+-    used_ports = shared_utils.get_port_specs(used_port_assignments)
++    used_ports = shared_utils.get_port_specs(used_port_assignments, wait="15m")
+ 
+     cmd = [
+         "geth",
+@@ -259,11 +259,23 @@ def get_config(
+         cmd.extend([param for param in participant.el_extra_params])
+ 
+     command_str = " ".join(cmd)
++    genesis_files_artifact_uuid = launcher.el_cl_genesis_data.files_artifact_uuid
++    genesis_mount_path = constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++    bulkgen_cmd_prefix = ""
++    if launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid != "":
++        genesis_files_artifact_uuid = launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid
++        genesis_mount_path = "/network-configs-base"
++        bulkgen_cmd_prefix = "mkdir -p {0} && cp -R /network-configs-base/. {0}/ && /bulkgen/bulkgen --metadata-dir {0} && ".format(
++            constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++        )
++        command_str = bulkgen_cmd_prefix + command_str
+ 
+     files = {
+-        constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS: launcher.el_cl_genesis_data.files_artifact_uuid,
++        genesis_mount_path: genesis_files_artifact_uuid,
+         constants.JWT_MOUNTPOINT_ON_CLIENTS: launcher.jwt_file,
+     }
++    if launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid != "":
++        files["/bulkgen"] = launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid
+     if persistent:
+         volume_size_key = (
+             "devnets" if "devnet" in network_params.network else network_params.network
+diff --git a/src/el/nethermind/nethermind_launcher.star b/src/el/nethermind/nethermind_launcher.star
+index 14b1b81..e2e5e7e 100644
+--- a/src/el/nethermind/nethermind_launcher.star
++++ b/src/el/nethermind/nethermind_launcher.star
+@@ -134,7 +134,7 @@ def get_config(
+         constants.WS_PORT_ID: WS_PORT_NUM,
+         constants.METRICS_PORT_ID: METRICS_PORT_NUM,
+     }
+-    used_ports = shared_utils.get_port_specs(used_port_assignments)
++    used_ports = shared_utils.get_port_specs(used_port_assignments, wait="15m")
+ 
+     cmd = [
+         "--log=" + log_level,
+@@ -219,10 +219,22 @@ def get_config(
+         # this is a repeated<proto type>, we convert it into Starlark
+         cmd.extend([param for param in participant.el_extra_params])
+ 
++    genesis_files_artifact_uuid = launcher.el_cl_genesis_data.files_artifact_uuid
++    genesis_mount_path = constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++    bulkgen_cmd_prefix = ""
++    if launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid != "":
++        genesis_files_artifact_uuid = launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid
++        genesis_mount_path = "/network-configs-base"
++        bulkgen_cmd_prefix = "mkdir -p {0} && cp -R /network-configs-base/. {0}/ && /bulkgen/bulkgen --metadata-dir {0} && ".format(
++            constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++        )
++
+     files = {
+-        constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS: launcher.el_cl_genesis_data.files_artifact_uuid,
++        genesis_mount_path: genesis_files_artifact_uuid,
+         constants.JWT_MOUNTPOINT_ON_CLIENTS: launcher.jwt_file,
+     }
++    if launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid != "":
++        files["/bulkgen"] = launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid
+ 
+     if persistent:
+         volume_size_key = (
+@@ -275,11 +287,14 @@ def get_config(
+     if el_binary_artifact != None:
+         config_args["entrypoint"] = ["sh", "-c"]
+         config_args["cmd"] = [
+-            "cp /opt/bin/{0} /nethermind/nethermind && /nethermind/nethermind ".format(
++            bulkgen_cmd_prefix + "cp /opt/bin/{0} /nethermind/nethermind && /nethermind/nethermind ".format(
+                 el_binary_artifact.filename
+             )
+             + " ".join(cmd)
+         ]
++    elif bulkgen_cmd_prefix != "":
++        config_args["entrypoint"] = ["sh", "-c"]
++        config_args["cmd"] = [bulkgen_cmd_prefix + "/nethermind/nethermind " + " ".join(cmd)]
+ 
+     if participant.el_min_cpu > 0:
+         config_args["min_cpu"] = participant.el_min_cpu
+diff --git a/src/el/reth/reth_launcher.star b/src/el/reth/reth_launcher.star
+index ea5b7a4..71053b0 100644
+--- a/src/el/reth/reth_launcher.star
++++ b/src/el/reth/reth_launcher.star
+@@ -165,7 +165,7 @@ def get_config(
+             constants.RBUILDER_METRICS_PORT_ID
+         ] = RBUILDER_METRICS_PORT_NUM
+ 
+-    used_ports = shared_utils.get_port_specs(used_port_assignments)
++    used_ports = shared_utils.get_port_specs(used_port_assignments, wait="15m")
+ 
+     cmd = []
+ 
+@@ -247,10 +247,22 @@ def get_config(
+         # this is a repeated<proto type>, we convert it into Starlark
+         cmd.extend([param for param in participant.el_extra_params])
+ 
++    genesis_files_artifact_uuid = launcher.el_cl_genesis_data.files_artifact_uuid
++    genesis_mount_path = constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++    bulkgen_cmd_prefix = ""
++    if launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid != "":
++        genesis_files_artifact_uuid = launcher.el_cl_genesis_data.el_genesis_base_files_artifact_uuid
++        genesis_mount_path = "/network-configs-base"
++        bulkgen_cmd_prefix = "mkdir -p {0} && cp -R /network-configs-base/. {0}/ && /bulkgen/bulkgen --metadata-dir {0} && ".format(
++            constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS
++        )
++
+     files = {
+-        constants.GENESIS_DATA_MOUNTPOINT_ON_CLIENTS: launcher.el_cl_genesis_data.files_artifact_uuid,
++        genesis_mount_path: genesis_files_artifact_uuid,
+         constants.JWT_MOUNTPOINT_ON_CLIENTS: launcher.jwt_file,
+     }
++    if launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid != "":
++        files["/bulkgen"] = launcher.el_cl_genesis_data.bulkgen_files_artifact_uuid
+ 
+     if persistent:
+         volume_size_key = (
+@@ -336,11 +348,14 @@ def get_config(
+     if el_binary_artifact != None:
+         config_args["entrypoint"] = ["sh", "-c"]
+         config_args["cmd"] = [
+-            "cp /opt/bin/{0} /usr/local/bin/reth && reth ".format(
++            bulkgen_cmd_prefix + "cp /opt/bin/{0} /usr/local/bin/reth && reth ".format(
+                 el_binary_artifact.filename
+             )
+             + " ".join(cmd)
+         ]
++    elif bulkgen_cmd_prefix != "":
++        config_args["entrypoint"] = ["sh", "-c"]
++        config_args["cmd"] = [bulkgen_cmd_prefix + "reth " + " ".join(cmd)]
+ 
+     if participant.el_min_cpu > 0:
+         config_args["min_cpu"] = participant.el_min_cpu
+diff --git a/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_data.star b/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_data.star
+index b7d4144..facf511 100644
+--- a/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_data.star
++++ b/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_data.star
+@@ -3,9 +3,17 @@ def new_el_cl_genesis_data(
+     genesis_validators_root,
+     osaka_time="",
+     shadowfork_block_height="",
++    cl_files_artifact_uuid="",
++    el_genesis_base_files_artifact_uuid="",
++    bulkgen_files_artifact_uuid="",
+ ):
++    if cl_files_artifact_uuid == "":
++        cl_files_artifact_uuid = files_artifact_uuid
+     return struct(
+         files_artifact_uuid=files_artifact_uuid,
++        cl_files_artifact_uuid=cl_files_artifact_uuid,
++        el_genesis_base_files_artifact_uuid=el_genesis_base_files_artifact_uuid,
++        bulkgen_files_artifact_uuid=bulkgen_files_artifact_uuid,
+         genesis_validators_root=genesis_validators_root,
+         osaka_time=osaka_time,
+         shadowfork_block_height=shadowfork_block_height,
+diff --git a/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star b/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star
+index 9a1490f..ec9e9a2 100644
+--- a/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star
++++ b/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star
+@@ -8,6 +8,14 @@ constants = import_module("../../package_io/constants.star")
+ GENESIS_VALUES_PATH = "/opt"
+ GENESIS_VALUES_FILENAME = "values.env"
+ GENESIS_CONTRACTS_FILENAME = "additional-contracts.json"
++GENESIS_BULK_ALLOC_SCRIPT_FILENAME = "generate-bulk-contract-alloc.py"
++GENESIS_BULK_ALLOC_SCRIPT_FILEPATH = (
++    "/static_files/genesis-generation-config/el-cl/"
++    + GENESIS_BULK_ALLOC_SCRIPT_FILENAME
++)
++GENESIS_BULK_ALLOC_BINARY_FILEPATH = (
++    "/static_files/genesis-generation-config/el-cl/bulkgen"
++)
+ SHADOWFORK_FILEPATH = "/shadowfork"
+ 
+ 
+@@ -61,24 +69,40 @@ def generate_el_cl_genesis_data(
+         GENESIS_CONTRACTS_FILENAME
+     ] = additional_contracts_template
+ 
++    genesis_values_and_dest_filepath[
++        GENESIS_BULK_ALLOC_SCRIPT_FILENAME
++    ] = shared_utils.new_template_and_data(
++        read_file(GENESIS_BULK_ALLOC_SCRIPT_FILEPATH), {}
++    )
++
+     genesis_generation_config_artifact_name = plan.render_templates(
+         genesis_values_and_dest_filepath, "genesis-el-cl-env-file"
+     )
++    bulkgen_artifact_name = plan.upload_files(
++        src=GENESIS_BULK_ALLOC_BINARY_FILEPATH,
++        name="bulkgen",
++    )
+ 
+     files[GENESIS_VALUES_PATH] = genesis_generation_config_artifact_name
+ 
+     genesis = plan.run_sh(
+         name="run-generate-genesis",
+         description="Creating genesis",
+-        run="cp /opt/values.env /config/values.env && ./entrypoint.sh all && mkdir /network-configs && mv /data/metadata/* /network-configs/ && mv /data/parsed /network-configs/parsed",
++        run="cp /opt/values.env /config/values.env && . /opt/values.env && ./entrypoint.sh el && mkdir /el-genesis-base && cp /data/metadata/genesis.json /data/metadata/besu.json /data/metadata/chainspec.json /el-genesis-base/ && python3 /opt/generate-bulk-contract-alloc.py --metadata-dir /data/metadata && jq '.config.osakaTime' /data/metadata/genesis.json | tr -d '\n' > /data/metadata/osaka_time.txt && ./entrypoint.sh cl && mkdir /network-configs && mv /data/metadata/* /network-configs/ && mv /data/parsed /network-configs/parsed && mkdir /cl-network-configs && find /network-configs -maxdepth 1 -type f ! -name genesis.json ! -name besu.json ! -name chainspec.json ! -name preloaded-contract-addresses.json -exec cp {} /cl-network-configs/ \\; && cp -r /network-configs/parsed /cl-network-configs/parsed",
+         image=image,
+         files=files,
+         store=[
+             StoreSpec(src="/network-configs/", name="el_cl_genesis_data"),
++            StoreSpec(src="/cl-network-configs/", name="cl_genesis_data"),
+             StoreSpec(
+                 src="/network-configs/genesis_validators_root.txt",
+                 name="genesis_validators_root",
+             ),
++            StoreSpec(
++                src="/network-configs/osaka_time.txt",
++                name="osaka_time",
++            ),
++            StoreSpec(src="/el-genesis-base/", name="el_genesis_base_data"),
+         ],
+         wait=None,
+         tolerations=shared_utils.get_tolerations(global_tolerations=global_tolerations),
+@@ -89,7 +113,7 @@ def generate_el_cl_genesis_data(
+         name="read-genesis-validators-root",
+         description="Reading genesis validators root",
+         run="cat /data/genesis_validators_root.txt",
+-        files={"/data": genesis.files_artifacts[1]},
++        files={"/data": genesis.files_artifacts[2]},
+         wait=None,
+         tolerations=shared_utils.get_tolerations(global_tolerations=global_tolerations),
+         node_selectors=global_node_selectors,
+@@ -98,8 +122,8 @@ def generate_el_cl_genesis_data(
+     osaka_time = plan.run_sh(
+         name="read-osaka-time",
+         description="Reading osaka time from genesis",
+-        run="jq '.config.osakaTime' /data/genesis.json | tr -d '\n'",
+-        files={"/data": genesis.files_artifacts[0]},
++        run="cat /data/osaka_time.txt",
++        files={"/data": genesis.files_artifacts[3]},
+         tolerations=shared_utils.get_tolerations(global_tolerations=global_tolerations),
+         node_selectors=global_node_selectors,
+     )
+@@ -122,6 +146,9 @@ def generate_el_cl_genesis_data(
+         genesis_validators_root.output,
+         osaka_time.output,
+         shadowfork_block_height,
++        genesis.files_artifacts[1],
++        genesis.files_artifacts[4],
++        bulkgen_artifact_name,
+     )
+ 
+     return result

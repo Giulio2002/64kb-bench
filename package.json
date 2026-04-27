@@ -1,0 +1,17 @@
+{
+  "name": "deploy-63kb-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "node deploy-63kb-contracts.mjs",
+    "deploy:scanner": "node scripts/deploy-extcodesize-scanner.mjs",
+    "scan:scanner": "node scripts/send-extcodesize-scan-tx.mjs",
+    "scan:scanner:block": "node scripts/send-extcodesize-scan-block.mjs",
+    "scan:full-retry": "node scripts/full-scan-same-block.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.16.0",
+    "solc": "^0.8.34"
+  }
+}

@@ -1,0 +1,100 @@
+participants:
+  - el_type: geth
+    el_image: geth:bal-devnet-3-64kb-nocache
+    el_extra_params:
+      - --cache=0
+      - --cache.database=0
+      - --cache.trie=0
+      - --cache.gc=0
+      - --cache.snapshot=0
+      - --cache.noprefetch
+      - --debug.logslowblock=0
+    el_extra_env_vars:
+      BULK_PRELOADED_CONTRACT_COUNT: "40000"
+      BULK_PRELOADED_CONTRACT_SIZE_KB: "63"
+      BULK_PRELOADED_CONTRACT_BASE_ADDRESS: "0x6400000000000000000000000000000000000000"
+      BULK_PRELOADED_CONTRACT_BALANCE: "0"
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:bal-devnet-3
+    vc_image: ethpandaops/lighthouse:bal-devnet-3
+    validator_count: 128
+    supernode: true
+    count: 1
+  - el_type: nethermind
+    el_image: nethermind:bal-devnet-3-64kb
+    el_extra_params:
+      - --HealthChecks.LowStorageSpaceWarningThreshold=0
+      - --HealthChecks.LowStorageSpaceShutdownThreshold=0
+    el_extra_env_vars:
+      BULK_PRELOADED_CONTRACT_COUNT: "40000"
+      BULK_PRELOADED_CONTRACT_SIZE_KB: "63"
+      BULK_PRELOADED_CONTRACT_BASE_ADDRESS: "0x6400000000000000000000000000000000000000"
+      BULK_PRELOADED_CONTRACT_BALANCE: "0"
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:bal-devnet-3
+    vc_image: ethpandaops/lighthouse:bal-devnet-3
+    validator_count: 128
+    supernode: true
+    count: 1
+  - el_type: reth
+    el_image: reth:bal-devnet-3-64kb
+    el_extra_env_vars:
+      BULK_PRELOADED_CONTRACT_COUNT: "40000"
+      BULK_PRELOADED_CONTRACT_SIZE_KB: "63"
+      BULK_PRELOADED_CONTRACT_BASE_ADDRESS: "0x6400000000000000000000000000000000000000"
+      BULK_PRELOADED_CONTRACT_BALANCE: "0"
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:bal-devnet-3
+    vc_image: ethpandaops/lighthouse:bal-devnet-3
+    validator_count: 128
+    supernode: true
+    count: 1
+  - el_type: besu
+    el_image: besu:bal-devnet-3-64kb
+    el_extra_env_vars:
+      BULK_PRELOADED_CONTRACT_COUNT: "40000"
+      BULK_PRELOADED_CONTRACT_SIZE_KB: "63"
+      BULK_PRELOADED_CONTRACT_BASE_ADDRESS: "0x6400000000000000000000000000000000000000"
+      BULK_PRELOADED_CONTRACT_BALANCE: "0"
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:bal-devnet-3
+    vc_image: ethpandaops/lighthouse:bal-devnet-3
+    validator_count: 128
+    supernode: true
+    count: 1
+  - el_type: erigon
+    el_image: erigon:bal-devnet-3-64kb
+    el_extra_params: ["--experimental.bal"]
+    el_extra_env_vars:
+      BULK_PRELOADED_CONTRACT_COUNT: "40000"
+      BULK_PRELOADED_CONTRACT_SIZE_KB: "63"
+      BULK_PRELOADED_CONTRACT_BASE_ADDRESS: "0x6400000000000000000000000000000000000000"
+      BULK_PRELOADED_CONTRACT_BALANCE: "0"
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:bal-devnet-3
+    vc_image: ethpandaops/lighthouse:bal-devnet-3
+    validator_count: 128
+    supernode: true
+    count: 1
+
+global_log_level: info
+
+network_params:
+  preset: minimal
+  seconds_per_slot: 6
+  genesis_delay: 20
+  genesis_gaslimit: 150000000
+  gas_limit: 150000000
+  fulu_fork_epoch: 0
+  gloas_fork_epoch: 1
+
+ethereum_genesis_generator_params:
+  image: ethpandaops/ethereum-genesis-generator:5.3.5
+  extra_env:
+    BULK_PRELOADED_CONTRACT_COUNT: "40000"
+    BULK_PRELOADED_CONTRACT_SIZE_KB: "63"
+    BULK_PRELOADED_CONTRACT_BASE_ADDRESS: "0x6400000000000000000000000000000000000000"
+    BULK_PRELOADED_CONTRACT_BALANCE: "0"
+
+additional_services: []
+wait_for_finalization: false
